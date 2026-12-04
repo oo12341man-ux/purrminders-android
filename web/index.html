@@ -1528,7 +1528,7 @@ function wireSheet(){$('sheet').querySelectorAll('[data-a]').forEach(b=>b.onclic
 function rerender(){if(sheetMode==='cat')openCat(sheetCat,true);else if(sheetMode==='agenda')openAgenda(true)}
 let agendaBack=false;
 function openCat(id,keep){sheetCat=id;sheetMode='cat';openSheet(catScreen(id));wireSheet();if(!keep){openRow=null;const C=cats.find(c=>c.id===id);if(C){sel=C;zoom=.3}else if(id==='jar'){sel=null;tgtGoal.set(.9,.5,.1);zoom=.3}}}
-function openAgenda(){sheetMode='agenda';sheetCat=null;const now=new Date(),E_=entries(now);let h='<h2>Agenda <small>'+now.toLocaleDateString([],{weekday:'long',day:'numeric',month:'long'})+'</small></h2><input id="agq" type="search" placeholder="\ud83d\udd0d Search everything" autocomplete="off" aria-label="Search your items and calendar"><div id="agres"></div>';
+function openAgenda(){if(typeof calFresh==='function')calFresh(15e3);sheetMode='agenda';sheetCat=null;const now=new Date(),E_=entries(now);let h='<h2>Agenda <small>'+now.toLocaleDateString([],{weekday:'long',day:'numeric',month:'long'})+'</small></h2><input id="agq" type="search" placeholder="\ud83d\udd0d Search everything" autocomplete="off" aria-label="Search your items and calendar"><div id="agres"></div>';
   const grp=[['Needs attention','attention'],['Today','today'],['Coming up','soon']];let any=false;
   for(const[g,k]of grp){const it=E_.filter(e=>e.group===k);if(!it.length)continue;any=true;
     h+='<h3>'+g+'</h3><ul class="tl">'+it.map(e=>'<li class="'+(k==='attention'?'bad':'')+'"><span class="dot" style="background:'+DOT[e.cat]+'"></span>'+
@@ -1900,7 +1900,7 @@ function dayItems(d){const out=[],k=dkey(d),now=new Date(),md=pad(d.getMonth()+1
     for(const st of prepSteps(t,now))if(dkey(st.at)===k)out.push({t,cat:t.cat,label:(st.done?'\u2713 ':'')+st.label,step:st})}
   if(typeof calOn==='function')for(const e of calOn(d))out.push({cal:e,cat:'cal',label:'\ud83d\udcc6 '+e.title+' \u00b7 '+calWhen(e,d)});
   return out}
-function openCalendar(y,m){const now=new Date();if(y==null){y=now.getFullYear();m=now.getMonth()}if(m<0){m=11;y--}if(m>11){m=0;y++}calYM=[y,m];sheetMode='cal';sheetCat=null;
+function openCalendar(y,m){const now=new Date();if(typeof calFresh==='function')calFresh(15e3);if(y==null){y=now.getFullYear();m=now.getMonth()}if(m<0){m=11;y--}if(m>11){m=0;y++}calYM=[y,m];sheetMode='cal';sheetCat=null;
   const first=new Date(y,m,1).getDay(),n=new Date(y,m+1,0).getDate();let g='';for(let i=0;i<first;i++)g+='<i></i>';
   for(let d=1;d<=n;d++){const dt=new Date(y,m,d),it=dayItems(dt),cs=[...new Set(it.map(x=>x.cat))].slice(0,4),k=dkey(dt);
     g+='<button class="cd2'+(k===dkey(now)?' today':'')+(calSel===k?' sel':'')+'" data-day="'+k+'" aria-label="'+dt.toDateString()+(it.length?', '+it.length+' items':'')+'"><span>'+d+'</span><b>'+cs.map(c=>'<s style="background:'+(c==='cal'?'#b9c2cc':DOT[c])+'"></s>').join('')+'</b></button>'}
@@ -2427,7 +2427,7 @@ async function nvSchedule(){if(!NV.on||!NV.LN)return;if(NV.busy){NV.again=true;r
     const fresh=notes.filter(n=>{const p=prevById.get(n.id);return!p||p.at!==n.at||p.title!==n.title||p.body!==n.body||p.ch!==n.ch||(p.large||null)!==(n.large||null)||String(p.cancel||'')!==String(n.cancel||'')||!(pend.notifications||[]).some(x=>+x.id===n.id)});
     if(fresh.length)await NV.LN.schedule({notifications:fresh.map(n=>({id:n.id,title:n.brief?n.title:'🐾 '+n.title,body:n.body||'',largeBody:n.large||undefined,schedule:{at:new Date(n.at),allowWhileIdle:true},
       actionTypeId:n.type||undefined,channelId:n.ch,sound:n.ch==='alerts'?undefined:n.ch+'.ogg',smallIcon:'ic_stat_purr',iconColor:'#ff9a62',extra:{keys:n.keys,item:n.item||null,step:n.step||null,brief:n.brief||null,cancel:n.cancel||null}}))});
-    nvPut(notes.map(n=>({id:n.id,at:n.at,keys:n.keys,title:n.title,body:n.body,ch:n.ch,large:n.large||null,cancel:n.cancel||null})));NV.last=Date.now();NV.count=notes.length;NV.fp=fp;NV.until=notes.length?notes[notes.length-1].at:0;NV.full=notes.length>=NV_MAX;NV.err=null;
+    nvPut(notes.map(n=>({id:n.id,at:n.at,keys:n.keys,title:n.title,body:n.body,ch:n.ch,large:n.large||null,cancel:n.cancel||null})));NV.last=Date.now();NV.count=notes.length;NV.fp=fp;NV.until=notes.length?notes[notes.length-1].at:0;NV.full=notes.length>=NV_MAX;NV.err=null;if(typeof calNativeCfg==='function')calNativeCfg();
   }catch(e){NV.err=String(e&&e.message||e)}finally{NV.busy=false;if(sheetMode==='menu'&&$('nvst'))$('nvst').textContent=nvLabel();if(NV.again)nvSoon(300)}}
 function nvLabel(){if(!NV.on)return'';if(NV.perm&&NV.perm!=='granted')return'⚠️ Notifications are blocked – allow them in Android Settings → Apps → Purrminders → Notifications.';
   return NV.err?'⚠️ '+NV.err:NV.last?'✅ '+NV.count+' alarm'+(NV.count===1?'':'s')+' set'+(NV.full&&NV.until?' up to '+fmtDay(new Date(NV.until))+' (that\u2019s the limit \u2013 opening the app tops them up)':' for the next '+NV_DAYS+' days. Open the app at least once a week to keep them topped up')+'.':'Setting alarms…'}
@@ -2440,7 +2440,9 @@ function nvAction(a){const n=a.notification||{},x=n.extra||{},t=x.item?DB.items.
   nvSoon(500)}
 /* Done / Paid pressed on a notification while the app was closed: Android saved it in a small queue; apply those ticks now */
 async function nvDrain(){const PF=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.Preferences;if(!NV.on||!PF||NV.draining)return;NV.draining=true;let n=0;
-  try{const ks=((await PF.keys()).keys||[]).filter(k=>/^purr_act_/.test(k)).sort();
+  try{/* calendar reminders Android re-planned while the app was closed: the ones that already rang count as shown */
+    try{const cn=JSON.parse((await PF.get({key:'purr_cal_native'})).value||'null');if(Array.isArray(cn)){const now=Date.now();for(const x of cn)if(x&&x.at<=now)for(const k of x.keys||[])if(!DB.alerted[k])DB.alerted[k]=x.at}}catch(e){}
+    const ks=((await PF.keys()).keys||[]).filter(k=>/^purr_act_/.test(k)).sort();
     for(const key of ks){let q=null;try{q=JSON.parse((await PF.get({key})).value||'null')}catch(e){}await PF.remove({key});if(!q)continue;
       const x=q.extra||{},at=+q.at||Date.now(),t=x.item?DB.items.find(i=>i.id===x.item&&!i.deleted):null;
       for(const k of x.keys||[]){if(!DB.alerted[k])DB.alerted[k]=at;if(typeof gsSeen==='function')gsSeen(k)}
@@ -2487,11 +2489,11 @@ function nativeWire(){if(!NV.on)return;if($('nvmeow'))$('nvmeow').onchange=e=>{S
 /* Read-only. Events stay on this phone: they are never synced, emailed or sent to Gemini. Your calendar app keeps doing their alerts. */
 const CAL={on:false,P:null,events:[],cals:[],loaded:0,err:null,perm:null,busy:false};
 function calPrefs(){let p={};try{p=JSON.parse(localStorage.getItem(KEY+'cal'))||{}}catch(e){}return Object.assign({on:false,hidden:[],alerts:true,ai:true},p)}
-function calSetPrefs(p){try{localStorage.setItem(KEY+'cal',JSON.stringify(p))}catch(e){}}
+function calSetPrefs(p){try{localStorage.setItem(KEY+'cal',JSON.stringify(p))}catch(e){}if(typeof calNativeCfg==='function')calNativeCfg()}
 function calAvailable(){return !!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform()&&window.Capacitor.Plugins&&window.Capacitor.Plugins.CapacitorCalendar)}
 /* all-day events are stored at midnight UTC: read their date in UTC so they land on the right day */
 function calDay(ms,allDay){const d=new Date(ms);return allDay?new Date(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()):d}
-async function calLoad(ask){if(!calAvailable()||!calPrefs().on||CAL.busy)return;CAL.busy=true;CAL.P=window.Capacitor.Plugins.CapacitorCalendar;
+async function calLoad(ask){if(!calAvailable()||!calPrefs().on||CAL.busy)return;CAL.busy=true;CAL.tried=Date.now();CAL.P=window.Capacitor.Plugins.CapacitorCalendar;
   try{
     if(ask||CAL.perm!=='granted'){const r=await (CAL.P.requestReadOnlyCalendarAccess?CAL.P.requestReadOnlyCalendarAccess():CAL.P.requestPermission({scope:'readCalendar'}));CAL.perm=r&&r.result}
     if(CAL.perm!=='granted'){CAL.events=[];CAL.cals=[];CAL.err=null;try{localStorage.removeItem(KEY+'calcache')}catch(e){}return}/* access taken away: forget the stored copy too */
@@ -2505,9 +2507,14 @@ async function calLoad(ask){if(!calAvailable()||!calPrefs().on||CAL.busy)return;
       .sort((a,b)=>a.start-b.start).slice(0,500);
     CAL.loaded=Date.now();CAL.err=null;calSave();
   }catch(e){CAL.err=String(e&&e.message||e)}
-  finally{CAL.busy=false;if(typeof nvSoon==='function')nvSoon(800);if(sheetMode==='cal'&&calYM)openCalendar(calYM[0],calYM[1]);else if(sheetMode==='agenda')openAgenda();else if(sheetMode==='menu'&&$('calst'))$('calst').textContent=calLabel()}}
+  finally{CAL.busy=false;calNativeCfg();if(typeof nvSoon==='function')nvSoon(800);if(sheetMode==='cal'&&calYM)openCalendar(calYM[0],calYM[1]);else if(sheetMode==='agenda')openAgenda();else if(sheetMode==='menu'&&$('calst'))$('calst').textContent=calLabel()}}
 /* events touching a given day (multi-day events show on every day they cover) */
 /* a copy of your events is kept on this phone, so they show (and ring) straight away, even offline */
+/* tell the Android side what it needs to keep calendar reminders right while Purrminders is closed */
+async function calNativeCfg(){const PF=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.Preferences;if(!PF||!calAvailable())return;const p=calPrefs();
+  const cfg={on:!!p.on,alerts:p.alerts!==false,hidden:(p.hidden||[]).map(String),morning:winTime('morning'),days:typeof NV_DAYS==='number'?NV_DAYS:7,ch:typeof nvChan==='function'?nvChan('sesame'):'alerts',
+    t13:fmtTime('13:05'),t01:fmtTime('01:05'),alerted:Object.keys(DB.alerted).filter(k=>k.startsWith('cal|')).slice(-400),at:Date.now()};
+  try{await PF.set({key:'purr_cal_cfg',value:JSON.stringify(cfg)})}catch(e){}}
 function calSave(){try{localStorage.setItem(KEY+'calcache',JSON.stringify({at:Date.now(),cals:CAL.cals,ev:CAL.events.map(e=>Object.assign({},e,{start:e.start.getTime(),end:e.end.getTime()}))}))}catch(e){}}
 function calRestore(){try{const c=JSON.parse(localStorage.getItem(KEY+'calcache'));if(!c||!Array.isArray(c.ev))return;CAL.cals=c.cals||[];CAL.events=c.ev.map(e=>Object.assign({},e,{start:new Date(e.start),end:new Date(e.end)}));CAL.cachedAt=c.at}catch(e){}}
 /* Purrminders' own reminders for calendar events: timed events 1 hour before, all-day events at your morning time */
@@ -2530,8 +2537,15 @@ function calWire(){if(!calAvailable())return;
   if($('calal'))$('calal').onchange=e=>{const p=calPrefs();p.alerts=e.target.checked;calSetPrefs(p);if(typeof nvSoon==='function')nvSoon(300)};
   if($('calai'))$('calai').onchange=e=>{const p=calPrefs();p.ai=e.target.checked;calSetPrefs(p)};
   $('sheet').querySelectorAll('[data-calid]').forEach(b=>b.onchange=async()=>{const p=calPrefs(),id=b.dataset.calid;p.hidden=p.hidden.filter(x=>x!==id);if(!b.checked)p.hidden.push(id);calSetPrefs(p);await calLoad();if(sheetMode==='menu'&&$('calst'))$('calst').textContent=calLabel()})}
-function calInit(){if(!calAvailable()||!calPrefs().on)return;calRestore();calLoad(false);setInterval(()=>{if(!document.hidden)calLoad(false)},30*60e3);
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-CAL.loaded>60e3)calLoad(false)})}
+/* re-read the calendar whenever you come back to Purrminders, every 2 minutes while it's open, and when you open Calendar or Agenda */
+function calFresh(minGap){if(!calAvailable()||!calPrefs().on||CAL.busy)return;if(Date.now()-(CAL.tried||0)<(minGap==null?3000:minGap))return;calLoad(false)}
+function calInit(){if(!calAvailable())return;
+  const P=window.Capacitor.Plugins;if(P.App&&P.App.addListener)P.App.addListener('appStateChange',s=>{if(s&&s.isActive)calFresh(1500)});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)calFresh(1500)});setInterval(()=>{if(!document.hidden)calFresh(100e3)},120e3);
+  /* pull down in Calendar or Agenda to check your phone calendar now */
+  {let y0=null;const sh=$('sheet');sh.addEventListener('touchstart',e=>{y0=(sheetMode==='cal'||sheetMode==='agenda')&&sh.scrollTop<=0&&e.touches.length===1?e.touches[0].clientY:null},{passive:true});
+   sh.addEventListener('touchend',e=>{if(y0==null)return;const dy=e.changedTouches[0].clientY-y0;y0=null;if(dy>90&&calPrefs().on){say('Checking your phone calendar…');CAL.tried=0;Promise.resolve(calLoad(false)).then(()=>say(CAL.err?'⚠️ '+CAL.err:'✅ Up to date with your phone calendar.'))}},{passive:true})}
+  if(!calPrefs().on)return;calRestore();calLoad(false)}
 
 
 /* ===================== keyboard: keep the typing bar and cards above it ===================== */
